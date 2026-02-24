@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EASIER Cost Management Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy: #0f1f4b; --blue: #1e40af; --blue-mid: #2563eb;
+    --accent: #f59e0b; --accent2: #10b981; --danger: #ef4444;
+    --light: #f0f4ff; --white: #fff; --text: #1e293b;
+    --muted: #64748b; --border: #e2e8f0;
+    --card-shadow: 0 4px 24px rgba(30,64,175,0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: #e8edf7; color: var(--text); min-height: 100vh; }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+    color: white; padding: 28px 40px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(15,31,75,0.25); position: relative;
+  }
+  .logo-area h1 { font-family: 'DM Serif Display', serif; font-size: 1.7rem; letter-spacing: 0.5px; }
+  .logo-area p  { font-size: 0.78rem; opacity: 0.7; margin-top: 2px; letter-spacing: 1.5px; text-transform: uppercase; }
+  .header-meta  { font-size: 0.82rem; opacity: 0.75; text-align: right; margin-right: 64px; }
+  .header-meta span { display: block; font-size: 1rem; font-weight: 600; opacity: 1; margin-top: 2px; color: var(--accent); }
+
+  .settings-btn {
+    position: absolute; top: 50%; right: 36px; transform: translateY(-50%);
+    background: rgba(255,255,255,0.12); border: 1.5px solid rgba(255,255,255,0.25);
+    border-radius: 50%; width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background 0.2s, transform 0.35s;
+    color: white; font-size: 1.3rem; user-select: none;
+  }
+  .settings-btn:hover { background: rgba(255,255,255,0.22); transform: translateY(-50%) rotate(65deg); }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(15,31,75,0.55); backdrop-filter: blur(5px);
+    z-index: 9999; align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white; border-radius: 20px; padding: 36px 32px;
+    width: 440px; max-width: 95vw;
+    box-shadow: 0 24px 64px rgba(15,31,75,0.28);
+    animation: modalIn 0.25s ease;
+  }
+  @keyframes modalIn { from { transform: translateY(22px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal h2 { font-family: 'DM Serif Display', serif; font-size: 1.4rem; color: var(--navy); margin-bottom: 5px; display: flex; align-items: center; gap: 10px; }
+  .modal-sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 22px; line-height: 1.5; }
+  .modal label { display: block; font-size: 0.72rem; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+  .modal input[type=password], .modal input[type=text] {
+    width: 100%; border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 11px 14px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem;
+    color: var(--text); outline: none; transition: border 0.2s; margin-bottom: 14px;
+  }
+  .modal input:focus { border-color: var(--blue); }
+  .modal-error { color: var(--danger); font-size: 0.82rem; margin-top: -8px; margin-bottom: 12px; display: none; }
+  .modal-error.show { display: block; }
+  .modal-btn-row { display: flex; gap: 10px; margin-top: 4px; }
+  .btn-primary { flex:1; background: var(--blue); color: white; border: none; border-radius: 10px; padding: 11px; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.9rem; cursor: pointer; transition: background 0.2s; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-cancel { flex:1; background: var(--border); color: var(--muted); border: none; border-radius: 10px; padding: 11px; font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: background 0.2s; }
+  .btn-cancel:hover { background: #cbd5e1; }
+  #settingsMenu { display: none; }
+  .settings-divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .danger-zone { background: #fff5f5; border: 1.5px solid #fecaca; border-radius: 12px; padding: 18px 20px; margin-top: 4px; }
+  .danger-zone h4 { color: #b91c1c; font-size: 0.9rem; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .warn-text { font-size: 0.82rem; color: #7f1d1d; line-height: 1.6; margin-bottom: 14px; }
+  .warn-text strong { font-weight: 700; }
+  .btn-danger { width: 100%; background: var(--danger); color: white; border: none; border-radius: 10px; padding: 10px; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: background 0.2s; }
+  .btn-danger:hover { background: #dc2626; }
+  .confirm-box { display: none; margin-top: 14px; border-top: 1px dashed #fca5a5; padding-top: 14px; }
+  .confirm-box.open { display: block; }
+  .confirm-box p { font-size: 0.82rem; color: #7f1d1d; font-weight: 600; margin-bottom: 8px; }
+  .confirm-input { width: 100%; border: 1.5px solid #fca5a5; border-radius: 8px; padding: 9px 12px; font-size: 0.9rem; font-family: 'DM Sans', sans-serif; outline: none; margin-bottom: 8px; color: var(--text); }
+  .confirm-input:focus { border-color: var(--danger); }
+  .confirm-btn-row { display: flex; gap: 8px; }
+  .btn-confirm-delete { flex:1; background: #b91c1c; color: white; border: none; border-radius: 8px; padding: 10px; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: background 0.2s; }
+  .btn-confirm-delete:hover { background: #991b1b; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--navy); color: white; border-radius: 12px;
+    padding: 13px 22px; font-size: 0.88rem; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(15,31,75,0.25);
+    opacity: 0; pointer-events: none; z-index: 10000;
+    transition: opacity 0.3s, transform 0.3s; transform: translateY(14px);
+  }
+  .toast.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+  /* ── MAIN ── */
+  .main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 48px; }
+  .section-label { font-size: 0.72rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+  .card { background: var(--white); border-radius: 16px; box-shadow: var(--card-shadow); padding: 24px; }
+
+  /* ── INPUT PANEL ── */
+  .input-panel {
+    background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 60%, #2563eb 100%);
+    border-radius: 20px; padding: 28px 32px; margin-bottom: 32px;
+    color: white; box-shadow: 0 8px 32px rgba(30,64,175,0.25);
+  }
+  .input-panel h2 { font-family: 'DM Serif Display', serif; font-size: 1.25rem; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+  .input-panel h2::before { content: '✏️'; }
+  .input-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .input-group label { display: block; font-size: 0.72rem; letter-spacing: 1.2px; text-transform: uppercase; opacity: 0.8; margin-bottom: 5px; }
+  .input-group input[type=number], .input-group input[type=text] {
+    width: 100%; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 8px; padding: 9px 12px; color: white;
+    font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 600;
+    outline: none; transition: background 0.2s, border 0.2s;
+  }
+  .input-group input:focus { background: rgba(255,255,255,0.22); border-color: var(--accent); }
+  .input-group input::placeholder { opacity: 0.45; font-weight: 400; }
+
+  /* ── MONTH PICKER ── */
+  .month-picker-wrap {
+    display: flex; align-items: center; gap: 0;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 8px; overflow: hidden;
+  }
+  .month-picker-wrap span {
+    flex: 1; padding: 9px 12px; color: white;
+    font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 600;
+    text-align: center; user-select: none; min-width: 90px;
+  }
+  .month-arrow {
+    background: rgba(255,255,255,0.10); border: none; color: white;
+    width: 32px; height: 38px; cursor: pointer; font-size: 0.85rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s; flex-shrink: 0;
+  }
+  .month-arrow:hover { background: rgba(255,255,255,0.25); }
+  .month-arrow:active { background: rgba(255,255,255,0.35); }
+  .month-arrow.up   { border-left: 1px solid rgba(255,255,255,0.18); border-radius: 0; flex-direction: column; gap: 1px; }
+  .month-arrow.up::before   { content: '▲'; font-size: 0.6rem; line-height: 1; }
+  .month-arrow.up::after    { content: '▼'; font-size: 0.6rem; line-height: 1; }
+
+  /* two-button layout: up on top, down on bottom */
+  .month-arrow-col { display: flex; flex-direction: column; border-left: 1px solid rgba(255,255,255,0.18); }
+  .month-arrow-col button {
+    background: rgba(255,255,255,0.10); border: none; color: white;
+    width: 28px; height: 19px; cursor: pointer; font-size: 0.55rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s; line-height: 1;
+  }
+  .month-arrow-col button:first-child { border-bottom: 1px solid rgba(255,255,255,0.12); }
+  .month-arrow-col button:hover { background: rgba(255,255,255,0.25); }
+  .month-arrow-col button:active { background: rgba(255,255,255,0.38); }
+
+  .input-row-top { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; align-items: flex-end; }
+  .input-row-top .input-group { flex: 1; min-width: 130px; }
+  .input-divider { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.6; margin-bottom: 10px; margin-top: 4px; }
+  .btn-update {
+    background: var(--accent); color: #1c1c1c;
+    font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.9rem;
+    border: none; border-radius: 10px; padding: 11px 28px;
+    cursor: pointer; margin-top: 8px; transition: background 0.2s, transform 0.1s; letter-spacing: 0.5px;
+  }
+  .btn-update:hover { background: #fbbf24; transform: translateY(-1px); }
+  .btn-update:active { transform: translateY(0); }
+
+  /* ── KPI ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 28px; }
+  .kpi-card { border-radius: 16px; padding: 22px 20px 18px; color: white; position: relative; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,0.13); transition: transform 0.2s; }
+  .kpi-card:hover { transform: translateY(-2px); }
+  .kpi-card::after { content:''; position:absolute; right:-18px; bottom:-18px; width:80px; height:80px; border-radius:50%; background:rgba(255,255,255,0.08); }
+  .kpi-card.income   { background: linear-gradient(135deg,#1e40af,#3b82f6); }
+  .kpi-card.expenses { background: linear-gradient(135deg,#be123c,#f43f5e); }
+  .kpi-card.profit   { background: linear-gradient(135deg,#065f46,#10b981); }
+  .kpi-card.margin   { background: linear-gradient(135deg,#92400e,#f59e0b); }
+  .kpi-card .kpi-label { font-size:0.72rem; letter-spacing:1.5px; text-transform:uppercase; opacity:0.8; margin-bottom:8px; }
+  .kpi-card .kpi-value { font-family:'DM Serif Display',serif; font-size:1.85rem; line-height:1; margin-bottom:4px; }
+  .kpi-card .kpi-sub   { font-size:0.78rem; opacity:0.7; }
+  .kpi-card .kpi-icon  { position:absolute; top:18px; right:18px; font-size:1.6rem; opacity:0.35; }
+
+  /* ── LAYOUT ── */
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .card h3 { font-family:'DM Serif Display',serif; font-size:1.05rem; color:var(--navy); margin-bottom:18px; display:flex; align-items:center; gap:8px; }
+
+  /* ── TABLE ── */
+  table { width:100%; border-collapse:collapse; }
+  thead th { font-size:0.7rem; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); font-weight:600; padding:0 10px 10px; text-align:left; border-bottom:2px solid var(--border); }
+  tbody td { padding:10px; font-size:0.9rem; border-bottom:1px solid var(--border); color:var(--text); }
+  tbody tr:last-child td { border-bottom:none; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:0.75rem; font-weight:700; }
+  .badge.over  { background:#fee2e2; color:#b91c1c; }
+  .badge.under { background:#d1fae5; color:#065f46; }
+
+  /* ── INVENTORY ── */
+  .inv-list { list-style:none; }
+  .inv-item { display:flex; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); gap:10px; }
+  .inv-item:last-child { border-bottom:none; }
+  .inv-name { font-size:0.9rem; font-weight:500; flex:1; }
+  .inv-bar-wrap { flex:2; height:8px; background:var(--border); border-radius:99px; overflow:hidden; }
+  .inv-bar { height:100%; border-radius:99px; transition:width 0.4s ease; }
+  .inv-bar.ok  { background:var(--accent2); }
+  .inv-bar.low { background:var(--danger); }
+  .inv-stock { font-size:0.85rem; font-weight:600; min-width:60px; text-align:right; }
+  .inv-status { font-size:0.72rem; font-weight:700; letter-spacing:0.8px; min-width:72px; text-align:center; padding:3px 8px; border-radius:20px; }
+  .inv-status.ok  { background:#d1fae5; color:#065f46; }
+  .inv-status.low { background:#fee2e2; color:#b91c1c; }
+
+  /* ── EMPLOYEE ── */
+  .emp-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+  .emp-stat { background:var(--light); border-radius:12px; padding:16px; text-align:center; }
+  .emp-stat .e-val   { font-family:'DM Serif Display',serif; font-size:1.5rem; color:var(--navy); }
+  .emp-stat .e-label { font-size:0.72rem; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin-top:4px; }
+
+  /* ── TREND ── */
+  .trend-list { list-style:none; max-height:180px; overflow-y:auto; }
+  .trend-item { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--border); }
+  .trend-item:last-child { border-bottom:none; }
+  .trend-month { font-weight:600; font-size:0.85rem; min-width:40px; color:var(--navy); }
+  .trend-bar-wrap { flex:1; height:10px; background:var(--border); border-radius:99px; overflow:hidden; }
+  .trend-bar { height:100%; background:linear-gradient(90deg,#1e40af,#3b82f6); border-radius:99px; transition:width 0.4s ease; }
+  .trend-val { font-size:0.85rem; font-weight:600; min-width:86px; text-align:right; color:var(--blue); }
+  .chart-wrap { position:relative; height:220px; }
+  .empty-msg { color:var(--muted); font-size:0.85rem; padding:10px 0; font-style:italic; }
+
+  footer { text-align:center; padding:18px; font-size:0.78rem; color:var(--muted); letter-spacing:0.5px; }
+
+  @media (max-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(2,1fr); }
+    .row-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+    header { flex-direction: column; gap: 10px; text-align: center; }
+    .header-meta { margin-right: 0; }
+    .settings-btn { position: static; transform: none; }
+    .settings-btn:hover { transform: rotate(65deg); }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-area">
+    <h1>EASIER</h1>
+    <p>Cost Management Practices System</p>
+  </div>
+  <div class="header-meta">
+    Current Period
+    <span id="currentMonthLabel">—</span>
+  </div>
+  <button class="settings-btn" onclick="openSettings()" title="Settings">⚙️</button>
+</header>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsOverlay">
+  <div class="modal">
+    <div id="pwStep">
+      <h2>⚙️ Settings</h2>
+      <p class="modal-sub">Enter the administrator password to access system settings.</p>
+      <label>Administrator Password</label>
+      <input type="password" id="settingsPw" placeholder="Enter password…"
+             onkeydown="if(event.key==='Enter') checkPassword()">
+      <div class="modal-error" id="pwError">❌ Incorrect password. Please try again.</div>
+      <div class="modal-btn-row">
+        <button class="btn-primary" onclick="checkPassword()">🔓 Unlock</button>
+        <button class="btn-cancel"  onclick="closeSettings()">Cancel</button>
+      </div>
+    </div>
+    <div id="settingsMenu">
+      <h2>⚙️ Settings</h2>
+      <p class="modal-sub">System administration. Changes here affect all saved data.</p>
+      <hr class="settings-divider">
+      <div class="danger-zone">
+        <h4>🗑️ Delete All Data &amp; Reset</h4>
+        <p class="warn-text">
+          ⚠️ <strong>Safety Warning:</strong> This action is <strong>permanent and cannot be undone.</strong>
+          All saved records — income history, expense entries, budget targets, inventory levels,
+          and employee data — will be <strong>completely erased</strong> from this device.
+          The dashboard will return to a <strong>blank state with zero values.</strong>
+          Please back up your data before proceeding.
+        </p>
+        <button class="btn-danger" onclick="showConfirmDelete()">🗑️ Delete All Data &amp; Reset Dashboard</button>
+        <div class="confirm-box" id="confirmBox">
+          <p>Type <strong>DELETE</strong> below to confirm this is permanent:</p>
+          <input class="confirm-input" type="text" id="confirmInput" placeholder="Type DELETE here…">
+          <div class="modal-error" id="confirmError">❌ You must type DELETE exactly to confirm.</div>
+          <div class="confirm-btn-row">
+            <button class="btn-confirm-delete" onclick="executeDelete()">✓ Confirm — Delete Everything</button>
+            <button class="btn-cancel" onclick="hideConfirmDelete()" style="flex:1">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <hr class="settings-divider">
+      <div class="modal-btn-row">
+        <button class="btn-cancel" onclick="closeSettings()" style="flex:none;padding:11px 28px">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">✅ Saved!</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- INPUT PANEL -->
+  <div class="input-panel">
+    <h2>Enter Monthly Data</h2>
+
+    <div class="input-row-top">
+      <!-- MONTH PICKER -->
+      <div class="input-group">
+        <label>Month</label>
+        <div class="month-picker-wrap">
+          <span id="monthDisplay">January</span>
+          <div class="month-arrow-col">
+            <button onclick="changeMonth(1)"  title="Next month">▲</button>
+            <button onclick="changeMonth(-1)" title="Prev month">▼</button>
+          </div>
+        </div>
+      </div>
+      <div class="input-group">
+        <label>Total Income (₱)</label>
+        <input type="number" id="inp-income" placeholder="0" min="0">
+      </div>
+    </div>
+
+    <div class="input-divider">— Expenses Breakdown —</div>
+    <div class="input-grid">
+      <div class="input-group"><label>Ingredients (₱)</label><input type="number" id="inp-ingr"  placeholder="0" min="0"></div>
+      <div class="input-group"><label>Labor (₱)</label>       <input type="number" id="inp-labor" placeholder="0" min="0"></div>
+      <div class="input-group"><label>Utilities (₱)</label>   <input type="number" id="inp-util"  placeholder="0" min="0"></div>
+      <div class="input-group"><label>Maintenance (₱)</label> <input type="number" id="inp-maint" placeholder="0" min="0"></div>
+      <div class="input-group"><label>Other (₱)</label>       <input type="number" id="inp-other" placeholder="0" min="0"></div>
+    </div>
+
+    <div class="input-divider">— Budget Targets —</div>
+    <div class="input-grid">
+      <div class="input-group"><label>Budget: Ingredients</label><input type="number" id="bud-ingr"  placeholder="0" min="0"></div>
+      <div class="input-group"><label>Budget: Labor</label>      <input type="number" id="bud-labor" placeholder="0" min="0"></div>
+      <div class="input-group"><label>Budget: Utilities</label>  <input type="number" id="bud-util"  placeholder="0" min="0"></div>
+      <div class="input-group"><label>Budget: Maintenance</label><input type="number" id="bud-maint" placeholder="0" min="0"></div>
+      <div class="input-group"><label>Budget: Other</label>      <input type="number" id="bud-other" placeholder="0" min="0"></div>
+    </div>
+
+    <div class="input-divider">— Inventory Stock Levels —</div>
+    <div class="input-grid">
+      <div class="input-group"><label>Flour (kg)</label>    <input type="number" id="inv-flour"  placeholder="0" min="0"></div>
+      <div class="input-group"><label>Sugar (kg)</label>    <input type="number" id="inv-sugar"  placeholder="0" min="0"></div>
+      <div class="input-group"><label>Yeast (packs)</label> <input type="number" id="inv-yeast"  placeholder="0" min="0"></div>
+      <div class="input-group"><label>Butter (kg)</label>   <input type="number" id="inv-butter" placeholder="0" min="0"></div>
+      <div class="input-group"><label>Eggs (trays)</label>  <input type="number" id="inv-eggs"   placeholder="0" min="0"></div>
+    </div>
+
+    <div class="input-divider">— Employee Data —</div>
+    <div class="input-grid">
+      <div class="input-group"><label>No. of Employees</label>          <input type="number" id="emp-count" placeholder="0" min="0"></div>
+      <div class="input-group"><label>Overtime Hours</label>            <input type="number" id="emp-ot"    placeholder="0" min="0"></div>
+      <div class="input-group"><label>Productivity Score (0–100)</label><input type="number" id="emp-prod" placeholder="0–100" min="0" max="100"></div>
+    </div>
+
+    <button class="btn-update" onclick="updateDashboard()">🔄 Update Dashboard &amp; Save</button>
+  </div>
+
+  <!-- ① KPI -->
+  <p class="section-label">① KPI Summary</p>
+  <div class="kpi-grid" style="margin-bottom:28px">
+    <div class="kpi-card income">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Total Monthly Income</div>
+      <div class="kpi-value" id="kpi-income">₱0</div>
+      <div class="kpi-sub">Monthly Revenue</div>
+    </div>
+    <div class="kpi-card expenses">
+      <div class="kpi-icon">💸</div>
+      <div class="kpi-label">Total Expenses</div>
+      <div class="kpi-value" id="kpi-expenses">₱0</div>
+      <div class="kpi-sub">Ingr + Labor + Util + Maint + Other</div>
+    </div>
+    <div class="kpi-card profit" id="profitCard">
+      <div class="kpi-icon">📈</div>
+      <div class="kpi-label">Net Profit</div>
+      <div class="kpi-value" id="kpi-profit">₱0</div>
+      <div class="kpi-sub">Income − Total Expenses</div>
+    </div>
+    <div class="kpi-card margin">
+      <div class="kpi-icon">📊</div>
+      <div class="kpi-label">Profit Margin</div>
+      <div class="kpi-value" id="kpi-margin">0.00%</div>
+      <div class="kpi-sub">(Net Profit ÷ Income) × 100</div>
+    </div>
+  </div>
+
+  <!-- ② + ③ -->
+  <p class="section-label">② Income Trend &amp; ③ Expense Breakdown</p>
+  <div class="row-2" style="margin-bottom:20px">
+    <div class="card">
+      <h3>📈 Income Trend</h3>
+      <ul class="trend-list" id="trend-list"><li class="empty-msg">No data yet — enter values and click Update.</li></ul>
+      <div class="chart-wrap" style="margin-top:16px"><canvas id="incomeChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>🥧 Expense Breakdown</h3>
+      <div class="chart-wrap"><canvas id="expenseChart"></canvas></div>
+      <ul id="expense-legend" style="list-style:none;margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 16px"></ul>
+    </div>
+  </div>
+
+  <!-- ④ -->
+  <p class="section-label">④ Budget vs. Actual Comparison</p>
+  <div class="card" style="margin-bottom:20px">
+    <h3>📋 Budget vs. Actual</h3>
+    <table>
+      <thead><tr><th>Category</th><th>Budget (₱)</th><th>Actual (₱)</th><th>Difference (₱)</th><th>Status</th></tr></thead>
+      <tbody id="budget-table"></tbody>
+    </table>
+  </div>
+
+  <!-- ⑤ + ⑥ -->
+  <p class="section-label">⑤ Inventory Monitoring &amp; ⑥ Employee Efficiency</p>
+  <div class="row-2">
+    <div class="card">
+      <h3>📦 Inventory Status</h3>
+      <ul class="inv-list" id="inv-list"></ul>
+    </div>
+    <div class="card">
+      <h3>👷 Employee Efficiency Monitor</h3>
+      <div class="emp-grid" id="emp-grid"></div>
+      <div style="margin-top:20px">
+        <div style="font-size:0.78rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">Productivity Score</div>
+        <div style="background:var(--border);border-radius:99px;height:14px;overflow:hidden">
+          <div id="prod-bar" style="width:0%;height:100%;border-radius:99px;transition:width 0.5s ease;background:linear-gradient(90deg,#1e40af,#10b981)"></div>
+        </div>
+        <div style="margin-top:6px;font-size:0.85rem;font-weight:600;color:var(--navy)" id="prod-label">0 / 100</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>EASIER Cost Management Practices System &nbsp;|&nbsp; Bakery Financial Dashboard &nbsp;|&nbsp; Data stored locally on this device</footer>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════════════
+const SETTINGS_PASSWORD = 'cmps_1236';
+const LS_HISTORY = 'easier_cms_history_v2';
+const LS_CURRENT = 'easier_cms_current_v2';
+const INV_MAX    = { flour:50, sugar:80, yeast:30, butter:25, eggs:60 };
+const MONTHS     = ['January','February','March','April','May','June',
+                    'July','August','September','October','November','December'];
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let historyData      = [];   // array of monthly entries
+let selectedMonthIdx = 0;    // 0 = January … 11 = December
+let incomeChartInst  = null;
+let expenseChartInst = null;
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+function peso(v) {
+  const num = Number(v) || 0;
+  const abs = Math.abs(num);
+  return (num < 0 ? '-₱' : '₱') + abs.toLocaleString('en-PH', {minimumFractionDigits:0});
+}
+const gn  = id => parseFloat(document.getElementById(id).value) || 0;
+const sv  = (id, v) => { const el = document.getElementById(id); if (el) el.value = (v != null ? v : ''); };
+const currentMonth = () => MONTHS[selectedMonthIdx];
+
+// ═══════════════════════════════════════════════════════════════
+//  MONTH PICKER
+// ═══════════════════════════════════════════════════════════════
+function changeMonth(dir) {
+  selectedMonthIdx = (selectedMonthIdx + dir + 12) % 12;
+  document.getElementById('monthDisplay').textContent = currentMonth();
+  // If we have saved data for this month, load it into the fields
+  const saved = historyData.find(h => h.month === currentMonth());
+  if (saved) loadEntryIntoFields(saved);
+  else clearNumberFields();
+}
+
+function loadEntryIntoFields(d) {
+  sv('inp-income', d.income);
+  sv('inp-ingr',   d.ingr);
+  sv('inp-labor',  d.labor);
+  sv('inp-util',   d.util);
+  sv('inp-maint',  d.maint);
+  sv('inp-other',  d.other);
+  sv('bud-ingr',   d.budIngr);
+  sv('bud-labor',  d.budLabor);
+  sv('bud-util',   d.budUtil);
+  sv('bud-maint',  d.budMaint);
+  sv('bud-other',  d.budOther);
+  sv('inv-flour',  d.invFlour);
+  sv('inv-sugar',  d.invSugar);
+  sv('inv-yeast',  d.invYeast);
+  sv('inv-butter', d.invButter);
+  sv('inv-eggs',   d.invEggs);
+  sv('emp-count',  d.empCount);
+  sv('emp-ot',     d.empOT);
+  sv('emp-prod',   d.empProd);
+}
+
+function clearNumberFields() {
+  ['inp-income','inp-ingr','inp-labor','inp-util','inp-maint','inp-other',
+   'bud-ingr','bud-labor','bud-util','bud-maint','bud-other',
+   'inv-flour','inv-sugar','inv-yeast','inv-butter','inv-eggs',
+   'emp-count','emp-ot','emp-prod'].forEach(id => sv(id, ''));
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LOCAL STORAGE
+// ═══════════════════════════════════════════════════════════════
+function saveToStorage() {
+  try {
+    localStorage.setItem(LS_HISTORY, JSON.stringify(historyData));
+    localStorage.setItem(LS_CURRENT, JSON.stringify({ monthIdx: selectedMonthIdx }));
+  } catch(e) { console.warn('Save error:', e); }
+}
+
+function loadFromStorage() {
+  try {
+    const h = localStorage.getItem(LS_HISTORY);
+    const c = localStorage.getItem(LS_CURRENT);
+    if (h) historyData = JSON.parse(h);
+    if (c) {
+      const meta = JSON.parse(c);
+      selectedMonthIdx = meta.monthIdx != null ? meta.monthIdx : 0;
+    }
+    document.getElementById('monthDisplay').textContent = currentMonth();
+    // Populate input fields from the current month's saved entry
+    const saved = historyData.find(e => e.month === currentMonth());
+    if (saved) loadEntryIntoFields(saved);
+    return historyData.length > 0;
+  } catch(e) { console.warn('Load error:', e); return false; }
+}
+
+function nukeStorage() {
+  try { localStorage.removeItem(LS_HISTORY); localStorage.removeItem(LS_CURRENT); } catch(e){}
+  historyData = [];
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MAIN UPDATE  (called by button click)
+// ═══════════════════════════════════════════════════════════════
+function updateDashboard() {
+  const month    = currentMonth();
+  const income   = gn('inp-income');
+  const ingr     = gn('inp-ingr');
+  const labor    = gn('inp-labor');
+  const util     = gn('inp-util');
+  const maint    = gn('inp-maint');
+  const other    = gn('inp-other');
+  const budIngr  = gn('bud-ingr');
+  const budLabor = gn('bud-labor');
+  const budUtil  = gn('bud-util');
+  const budMaint = gn('bud-maint');
+  const budOther = gn('bud-other');
+  const invFlour  = gn('inv-flour');
+  const invSugar  = gn('inv-sugar');
+  const invYeast  = gn('inv-yeast');
+  const invButter = gn('inv-butter');
+  const invEggs   = gn('inv-eggs');
+  const empCount  = gn('emp-count');
+  const empOT     = gn('emp-ot');
+  const empProd   = gn('emp-prod');
+
+  // ── Core math ──────────────────────────────────────────────
+  const totalExpenses = ingr + labor + util + maint + other;
+  const netProfit     = income - totalExpenses;
+  const profitMargin  = income > 0 ? ((netProfit / income) * 100).toFixed(2) : '0.00';
+
+  // ── Update header ──────────────────────────────────────────
+  document.getElementById('currentMonthLabel').textContent = month;
+
+  // ── KPI display ────────────────────────────────────────────
+  document.getElementById('kpi-income').textContent   = peso(income);
+  document.getElementById('kpi-expenses').textContent = peso(totalExpenses);
+  document.getElementById('kpi-profit').textContent   = peso(netProfit);
+  document.getElementById('kpi-margin').textContent   = profitMargin + '%';
+  document.getElementById('profitCard').style.background = netProfit >= 0
+    ? 'linear-gradient(135deg,#065f46,#10b981)'
+    : 'linear-gradient(135deg,#7f1d1d,#ef4444)';
+
+  // ── Upsert into history (matched by month name) ────────────
+  const entry = { month, income, ingr, labor, util, maint, other,
+                  budIngr, budLabor, budUtil, budMaint, budOther,
+                  invFlour, invSugar, invYeast, invButter, invEggs,
+                  empCount, empOT, empProd };
+  const idx = historyData.findIndex(h => h.month === month);
+  if (idx >= 0) historyData[idx] = entry; else historyData.push(entry);
+
+  // ── Sort history in calendar order ────────────────────────
+  historyData.sort((a, b) => MONTHS.indexOf(a.month) - MONTHS.indexOf(b.month));
+
+  // ── Render ─────────────────────────────────────────────────
+  renderTrend(historyData);
+  renderIncomeChart(historyData);
+  renderExpenseChart(ingr, labor, util, maint, other, totalExpenses);
+  renderBudget([
+    { cat:'Ingredients', budget:budIngr,  actual:ingr  },
+    { cat:'Labor',       budget:budLabor, actual:labor },
+    { cat:'Utilities',   budget:budUtil,  actual:util  },
+    { cat:'Maintenance', budget:budMaint, actual:maint },
+    { cat:'Other',       budget:budOther, actual:other }
+  ]);
+  renderInventory([
+    { item:'Flour',  stock:invFlour,  max:INV_MAX.flour,  unit:'kg'    },
+    { item:'Sugar',  stock:invSugar,  max:INV_MAX.sugar,  unit:'kg'    },
+    { item:'Yeast',  stock:invYeast,  max:INV_MAX.yeast,  unit:'packs' },
+    { item:'Butter', stock:invButter, max:INV_MAX.butter, unit:'kg'    },
+    { item:'Eggs',   stock:invEggs,   max:INV_MAX.eggs,   unit:'trays' }
+  ]);
+  const laborPerEmp = empCount > 0 ? Math.round(labor / empCount) : 0;
+  renderEmployee(labor, laborPerEmp, empCount, empOT, empProd);
+
+  // ── Persist ────────────────────────────────────────────────
+  saveToStorage();
+  showToast('✅ ' + month + ' data saved!');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER: TREND LIST
+// ═══════════════════════════════════════════════════════════════
+function renderTrend(data) {
+  const list = document.getElementById('trend-list');
+  if (!data.length) {
+    list.innerHTML = '<li class="empty-msg">No data yet — enter values and click Update.</li>';
+    return;
+  }
+  const max = Math.max(...data.map(d => d.income), 1);
+  list.innerHTML = '';
+  data.forEach(d => {
+    const pct = ((d.income / max) * 100).toFixed(1);
+    list.innerHTML += `<li class="trend-item">
+      <span class="trend-month">${d.month.substring(0,3)}</span>
+      <div class="trend-bar-wrap"><div class="trend-bar" style="width:${pct}%"></div></div>
+      <span class="trend-val">${peso(d.income)}</span>
+    </li>`;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER: INCOME LINE CHART
+// ═══════════════════════════════════════════════════════════════
+function renderIncomeChart(data) {
+  const ctx = document.getElementById('incomeChart').getContext('2d');
+  if (incomeChartInst) { incomeChartInst.destroy(); incomeChartInst = null; }
+  if (!data.length) return;
+
+  incomeChartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.month.substring(0,3)),
+      datasets: [{
+        label: 'Income (₱)',
+        data: data.map(d => Number(d.income) || 0),
+        borderColor: '#2563eb',
+        backgroundColor: 'rgba(37,99,235,0.10)',
+        tension: 0.4, fill: true,
+        pointBackgroundColor: '#1e40af',
+        pointRadius: 5, pointHoverRadius: 7, borderWidth: 2.5
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          beginAtZero: true,
+          grid: { color: '#e2e8f0' },
+          ticks: { callback: v => '₱'+(v/1000).toFixed(0)+'k', font:{size:11} }
+        },
+        x: { grid: { display: false }, ticks: { font:{size:11} } }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER: EXPENSE DOUGHNUT
+// ═══════════════════════════════════════════════════════════════
+function renderExpenseChart(ingr, labor, util, maint, other, total) {
+  const ctx = document.getElementById('expenseChart').getContext('2d');
+  if (expenseChartInst) { expenseChartInst.destroy(); expenseChartInst = null; }
+
+  const labels = ['Ingredients','Labor','Utilities','Maintenance','Other'];
+  const values = [ingr, labor, util, maint, other];
+  const colors = ['#1e40af','#f59e0b','#10b981','#8b5cf6','#ef4444'];
+
+  expenseChartInst = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, hoverOffset: 8 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '62%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: {
+          label: c => {
+            const pct = total > 0 ? ((c.parsed / total)*100).toFixed(1) : '0.0';
+            return ` ${peso(c.parsed)} (${pct}%)`;
+          }
+        }}
+      }
+    }
+  });
+
+  const leg = document.getElementById('expense-legend');
+  leg.innerHTML = '';
+  labels.forEach((lbl, i) => {
+    const pct = total > 0 ? ((values[i] / total)*100).toFixed(1) : '0.0';
+    leg.innerHTML += `<li style="display:flex;align-items:center;gap:6px;font-size:0.8rem">
+      <span style="width:10px;height:10px;border-radius:2px;background:${colors[i]};display:inline-block;flex-shrink:0"></span>
+      ${lbl} — ${pct}%
+    </li>`;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER: BUDGET TABLE
+// ═══════════════════════════════════════════════════════════════
+function renderBudget(rows) {
+  const tbody = document.getElementById('budget-table');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const diff = r.actual - r.budget;
+    const over = diff > 0;
+    const diffDisplay = diff === 0
+      ? `<span style="color:var(--muted)">₱0</span>`
+      : over
+        ? `<span style="font-weight:700;color:#b91c1c">+${peso(diff)}</span>`
+        : `<span style="font-weight:700;color:#065f46">${peso(diff)}</span>`;
+    tbody.innerHTML += `<tr>
+      <td><strong>${r.cat}</strong></td>
+      <td>${peso(r.budget)}</td>
+      <td>${peso(r.actual)}</td>
+      <td>${diffDisplay}</td>
+      <td><span class="badge ${over?'over':'under'}">${over?'⚠ Over Budget':'✓ Within Budget'}</span></td>
+    </tr>`;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER: INVENTORY
+// ═══════════════════════════════════════════════════════════════
+function renderInventory(items) {
+  const list = document.getElementById('inv-list');
+  list.innerHTML = '';
+  items.forEach(item => {
+    const pct   = item.max > 0 ? Math.min((item.stock / item.max) * 100, 100) : 0;
+    const isLow = pct <= 25;
+    const cls   = isLow ? 'low' : 'ok';
+    list.innerHTML += `<li class="inv-item">
+      <span class="inv-name">${item.item}</span>
+      <div class="inv-bar-wrap"><div class="inv-bar ${cls}" style="width:${pct.toFixed(0)}%"></div></div>
+      <span class="inv-stock">${item.stock} ${item.unit}</span>
+      <span class="inv-status ${cls}">${isLow ? '⚠ LOW' : '✓ OK'}</span>
+    </li>`;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER: EMPLOYEE
+// ═══════════════════════════════════════════════════════════════
+function renderEmployee(totalLabor, perEmp, count, ot, prod) {
+  document.getElementById('emp-grid').innerHTML = `
+    <div class="emp-stat"><div class="e-val">${peso(totalLabor)}</div><div class="e-label">Total Labor Cost</div></div>
+    <div class="emp-stat"><div class="e-val">${count || 0}</div><div class="e-label">Employees</div></div>
+    <div class="emp-stat"><div class="e-val">${peso(perEmp)}</div><div class="e-label">Cost per Employee</div></div>
+    <div class="emp-stat"><div class="e-val">${ot || 0} hrs</div><div class="e-label">Overtime Hours</div></div>`;
+  const score = Math.min(Math.max(Number(prod) || 0, 0), 100);
+  document.getElementById('prod-bar').style.width = score + '%';
+  document.getElementById('prod-label').textContent =
+    score + ' / 100 — ' + (score >= 80 ? '🟢 High' : score >= 50 ? '🟡 Average' : '🔴 Low');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER ALL FROM HISTORY (for init / after reload)
+// ═══════════════════════════════════════════════════════════════
+function renderAllFromCurrentMonth() {
+  const month = currentMonth();
+  document.getElementById('currentMonthLabel').textContent = month;
+
+  const d = historyData.find(h => h.month === month);
+  if (d) {
+    const totalExpenses = d.ingr + d.labor + d.util + d.maint + d.other;
+    const netProfit     = d.income - totalExpenses;
+    const profitMargin  = d.income > 0 ? ((netProfit / d.income)*100).toFixed(2) : '0.00';
+
+    document.getElementById('kpi-income').textContent   = peso(d.income);
+    document.getElementById('kpi-expenses').textContent = peso(totalExpenses);
+    document.getElementById('kpi-profit').textContent   = peso(netProfit);
+    document.getElementById('kpi-margin').textContent   = profitMargin + '%';
+    document.getElementById('profitCard').style.background = netProfit >= 0
+      ? 'linear-gradient(135deg,#065f46,#10b981)'
+      : 'linear-gradient(135deg,#7f1d1d,#ef4444)';
+
+    renderExpenseChart(d.ingr, d.labor, d.util, d.maint, d.other, totalExpenses);
+    renderBudget([
+      {cat:'Ingredients',budget:d.budIngr,  actual:d.ingr },
+      {cat:'Labor',      budget:d.budLabor, actual:d.labor},
+      {cat:'Utilities',  budget:d.budUtil,  actual:d.util },
+      {cat:'Maintenance',budget:d.budMaint, actual:d.maint},
+      {cat:'Other',      budget:d.budOther, actual:d.other}
+    ]);
+    renderInventory([
+      {item:'Flour',  stock:d.invFlour,  max:INV_MAX.flour,  unit:'kg'   },
+      {item:'Sugar',  stock:d.invSugar,  max:INV_MAX.sugar,  unit:'kg'   },
+      {item:'Yeast',  stock:d.invYeast,  max:INV_MAX.yeast,  unit:'packs'},
+      {item:'Butter', stock:d.invButter, max:INV_MAX.butter, unit:'kg'   },
+      {item:'Eggs',   stock:d.invEggs,   max:INV_MAX.eggs,   unit:'trays'}
+    ]);
+    const perEmp = d.empCount > 0 ? Math.round(d.labor / d.empCount) : 0;
+    renderEmployee(d.labor, perEmp, d.empCount, d.empOT, d.empProd);
+  } else {
+    // No data for this month — show zeros
+    renderExpenseChart(0,0,0,0,0,0);
+    renderBudget([
+      {cat:'Ingredients',budget:0,actual:0},{cat:'Labor',budget:0,actual:0},
+      {cat:'Utilities',budget:0,actual:0},{cat:'Maintenance',budget:0,actual:0},{cat:'Other',budget:0,actual:0}
+    ]);
+    renderInventory([
+      {item:'Flour',stock:0,max:INV_MAX.flour,unit:'kg'},
+      {item:'Sugar',stock:0,max:INV_MAX.sugar,unit:'kg'},
+      {item:'Yeast',stock:0,max:INV_MAX.yeast,unit:'packs'},
+      {item:'Butter',stock:0,max:INV_MAX.butter,unit:'kg'},
+      {item:'Eggs',stock:0,max:INV_MAX.eggs,unit:'trays'}
+    ]);
+    renderEmployee(0,0,0,0,0);
+  }
+
+  // Income trend always shows ALL months of history
+  renderTrend(historyData);
+  renderIncomeChart(historyData);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════════════════════
+function openSettings() {
+  document.getElementById('settingsOverlay').classList.add('open');
+  document.getElementById('pwStep').style.display      = 'block';
+  document.getElementById('settingsMenu').style.display = 'none';
+  document.getElementById('settingsPw').value          = '';
+  document.getElementById('pwError').classList.remove('show');
+  hideConfirmDelete();
+  setTimeout(() => document.getElementById('settingsPw').focus(), 120);
+}
+function closeSettings() { document.getElementById('settingsOverlay').classList.remove('open'); }
+
+function checkPassword() {
+  if (document.getElementById('settingsPw').value === SETTINGS_PASSWORD) {
+    document.getElementById('pwStep').style.display      = 'none';
+    document.getElementById('settingsMenu').style.display = 'block';
+  } else {
+    document.getElementById('pwError').classList.add('show');
+    document.getElementById('settingsPw').value = '';
+    document.getElementById('settingsPw').focus();
+  }
+}
+
+function showConfirmDelete() {
+  document.getElementById('confirmBox').classList.add('open');
+  document.getElementById('confirmInput').value = '';
+  document.getElementById('confirmError').classList.remove('show');
+  setTimeout(() => document.getElementById('confirmInput').focus(), 80);
+}
+function hideConfirmDelete() {
+  document.getElementById('confirmBox').classList.remove('open');
+  document.getElementById('confirmError').classList.remove('show');
+  const ci = document.getElementById('confirmInput'); if (ci) ci.value = '';
+}
+
+function executeDelete() {
+  if (document.getElementById('confirmInput').value.trim() !== 'DELETE') {
+    document.getElementById('confirmError').classList.add('show');
+    return;
+  }
+  nukeStorage();
+  selectedMonthIdx = 0;
+  document.getElementById('monthDisplay').textContent = currentMonth();
+  clearNumberFields();
+
+  document.getElementById('currentMonthLabel').textContent = '—';
+  ['kpi-income','kpi-expenses','kpi-profit'].forEach(id => document.getElementById(id).textContent = '₱0');
+  document.getElementById('kpi-margin').textContent  = '0.00%';
+  document.getElementById('profitCard').style.background = 'linear-gradient(135deg,#065f46,#10b981)';
+  document.getElementById('trend-list').innerHTML    = '<li class="empty-msg">No data yet — enter values and click Update.</li>';
+  document.getElementById('budget-table').innerHTML  = '';
+  document.getElementById('emp-grid').innerHTML      = '';
+  document.getElementById('expense-legend').innerHTML = '';
+  document.getElementById('prod-bar').style.width    = '0%';
+  document.getElementById('prod-label').textContent  = '0 / 100';
+
+  if (incomeChartInst)  { incomeChartInst.destroy();  incomeChartInst  = null; }
+  if (expenseChartInst) { expenseChartInst.destroy(); expenseChartInst = null; }
+
+  renderInventory([
+    {item:'Flour',stock:0,max:INV_MAX.flour,unit:'kg'},
+    {item:'Sugar',stock:0,max:INV_MAX.sugar,unit:'kg'},
+    {item:'Yeast',stock:0,max:INV_MAX.yeast,unit:'packs'},
+    {item:'Butter',stock:0,max:INV_MAX.butter,unit:'kg'},
+    {item:'Eggs',stock:0,max:INV_MAX.eggs,unit:'trays'}
+  ]);
+  renderEmployee(0,0,0,0,0);
+  renderExpenseChart(0,0,0,0,0,0);
+  closeSettings();
+  showToast('🗑️ All data deleted. Dashboard reset to zero.');
+}
+
+document.getElementById('settingsOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('settingsOverlay')) closeSettings();
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════════════
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════
+window.onload = function () {
+  loadFromStorage();         // restore state + fill fields
+  renderAllFromCurrentMonth(); // render charts/sections from loaded data
+};
+</script>
+</body>
+</html>
